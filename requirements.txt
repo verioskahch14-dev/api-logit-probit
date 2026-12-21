@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+pymysql
+cryptography
+pyjwt
+bcrypt
+python-dotenv
+numpy
+statsmodels

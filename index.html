@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora Fácil: Logit y Probit</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { background: #f3f6fb; margin: 0; padding: 20px; color: #1f2937; font-size: 18px; }
+    .contenedor { max-width: 780px; margin: auto; }
+    .tarjeta { background: #ffffff; border-radius: 14px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h1 { text-align: center; color: #1d4ed8; font-size: 28px; margin-top: 0; }
+    h2 { color: #1e3a8a; font-size: 22px; margin-top: 0; }
+    p.ayuda { color: #4b5563; font-size: 16px; margin-top: 4px; }
+    label { font-weight: bold; display: block; margin-top: 14px; font-size: 17px; }
+    input, select, textarea { width: 100%; padding: 12px; margin-top: 6px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 17px; }
+    button { width: 100%; padding: 14px; margin-top: 16px; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .btn-azul { background: #2563eb; color: white; }
+    .btn-azul:hover { background: #1d4ed8; }
+    .btn-verde { background: #16a34a; color: white; }
+    .btn-verde:hover { background: #15803d; }
+    .btn-gris { background: #64748b; color: white; }
+    .btn-rojo { background: #dc2626; color: white; }
+    .mensaje-error { background: #fee2e2; color: #991b1b; padding: 14px; border-radius: 8px; margin-top: 14px; display: none; font-weight: bold; }
+    .mensaje-ok { background: #dcfce7; color: #166534; padding: 14px; border-radius: 8px; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 16px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+    th { background: #e2e8f0; }
+    .oculto { display: none; }
+    .barra-usuario { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="contenedor">
+    <h1>📊 Calculadora Fácil: Logit y Probit</h1>
+
+    <!-- PANTALLA 1: INICIO DE SESIÓN -->
+    <div id="pantalla-login" class="tarjeta">
+      <h2>1. Iniciar Sesión</h2>
+      <p class="ayuda">Escribe tu usuario y contraseña para entrar al sistema.</p>
+      <label for="login-usuario">Usuario:</label>
+      <input type="text" id="login-usuario" placeholder="Ejemplo: jhosselin o admin" />
+      <label for="login-clave">Contraseña:</label>
+      <input type="password" id="login-clave" placeholder="Escribe tu contraseña" />
+      <button id="btn-entrar" class="btn-azul">Entrar al Sistema</button>
+      <div id="error-login" class="mensaje-error"></div>
+    </div>
+
+    <!-- PANTALLA 2: SISTEMA PRINCIPAL -->
+    <div id="pantalla-app" class="oculto">
+      <div class="tarjeta barra-usuario">
+        <div>
+          <strong id="texto-bienvenida">Bienvenido</strong>
+          <div id="texto-rol" class="ayuda"></div>
+        </div>
+        <button id="btn-salir" class="btn-rojo" style="width: auto; margin-top: 0; padding: 10px 18px;">Cerrar Sesión</button>
+      </div>
+
+      <div class="tarjeta">
+        <h2>2. Realizar un Análisis</h2>
+        <p class="ayuda">Este sistema calcula la probabilidad de que ocurra algo (Sí = 1, No = 0).</p>
+
+        <button id="btn-ejemplo" class="btn-verde">✨ Cargar Ejemplo Fácil (Horas de estudio vs. Aprobó)</button>
+
+        <label for="modelo">Elige el tipo de análisis:</label>
+        <select id="modelo">
+          <option value="logit">Modelo Logit</option>
+          <option value="probit">Modelo Probit</option>
+        </select>
+
+        <label for="datos-x">Datos X (números separados por comas):</label>
+        <textarea id="datos-x" rows="2" placeholder="Ejemplo: 1, 2, 3, 4, 5, 6, 7, 8"></textarea>
+
+        <label for="datos-y">Datos Y (solo 0 para No y 1 para Sí, separados por comas):</label>
+        <textarea id="datos-y" rows="2" placeholder="Ejemplo: 0, 0, 0, 0, 1, 1, 1, 1"></textarea>
+
+        <button id="btn-calcular" class="btn-azul">Calcular Resultado</button>
+        <div id="error-calculo" class="mensaje-error"></div>
+        <div id="caja-resultado" class="oculto"></div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div class="tarjeta">
+        <h2>3. Análisis Guardados</h2>
+        <button id="btn-ver-historial" class="btn-gris">Actualizar Lista</button>
+        <div id="lista-historial"></div>
+      </div>
+
+      <!-- PANEL SOLO PARA ADMINISTRADOR -->
+      <div id="panel-admin" class="tarjeta oculto">
+        <h2>4. Panel de Administrador (Usuarios)</h2>
+        <button id="btn-ver-usuarios" class="btn-gris">Ver Todos los Usuarios</button>
+        <div id="lista-usuarios"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "";
+    let token = null;
+
+    $(document).ready(function () {
+      $("#btn-ejemplo").click(function () {
+        $("#datos-x").val("1, 2, 3, 4, 5, 6, 7, 8, 9, 10");
+        $("#datos-y").val("0, 0, 0, 0, 1, 0, 1, 1, 1, 1");
+        $("#error-calculo").hide();
+      });
+
+      $("#btn-entrar").click(async function () {
+        $("#error-login").hide();
+        const username = $("#login-usuario").val().trim();
+        const password = $("#login-clave").val().trim();
+        if (!username || !password) {
+          $("#error-login").text("Por favor escribe tu usuario y contraseña.").show();
+          return;
+        }
+        try {
+          const resp = await fetch(`${API_URL}/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            $("#error-login").text(data.detail?.mensaje || "Datos incorrectos.").show();
+            return;
+          }
+          token = data.resultados.access_token;
+          const user = data.resultados.usuario;
+          $("#texto-bienvenida").text("Hola, " + user.nombre_completo);
+          $("#texto-rol").text("Rol: " + (user.rol === "admin" ? "Administrador (acceso total)" : "Usuario (solo tus análisis)"));
+          $("#pantalla-login").hide();
+          $("#pantalla-app").show();
+          if (user.rol === "admin") {
+            $("#panel-admin").show();
+          } else {
+            $("#panel-admin").hide();
+          }
+          cargarHistorial();
+        } catch (err) {
+          $("#error-login").text("No se pudo conectar con el servidor.").show();
+        }
+      });
+
+      $("#btn-salir").click(function () {
+        token = null;
+        $("#login-usuario").val("");
+        $("#login-clave").val("");
+        $("#caja-resultado").hide();
+        $("#pantalla-app").hide();
+        $("#pantalla-login").show();
+      });
+
+      $("#btn-calcular").click(async function () {
+        $("#error-calculo").hide();
+        $("#caja-resultado").hide();
+        const modelo = $("#modelo").val();
+        const xStr = $("#datos-x").val().trim();
+        const yStr = $("#datos-y").val().trim();
+        if (!xStr || !yStr) {
+          $("#error-calculo").text("Por favor ingresa los datos X y Y.").show();
+          return;
+        }
+        const x = xStr.split(",").map(n => parseFloat(n.trim()));
+        const y = yStr.split(",").map(n => parseInt(n.trim(), 10));
+        try {
+          const resp = await fetch(`${API_URL}/analisis`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({ modelo, x, y })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            $("#error-calculo").text(data.detail?.mensaje || "Error en el cálculo.").show();
+            return;
+          }
+          const r = data.resultados;
+          $("#caja-resultado").html(
+            `<div class="mensaje-ok">
+              <strong>Resultado (${r.modelo}):</strong>
+              <p>${r.conclusion_simple}</p>
+              <table>
+                <tr><th>Métrica</th><th>Valor</th></tr>
+                <tr><td>Intercepto (b0)</td><td>${r.intercepto_b0}</td></tr>
+                <tr><td>Coeficiente (b1)</td><td>${r.coeficiente_b1}</td></tr>
+                <tr><td>P-valor</td><td>${r.p_valor}</td></tr>
+                <tr><td>Pseudo R²</td><td>${r.pseudo_r2}</td></tr>
+                <tr><td>Exactitud</td><td>${r.exactitud_porcentaje}%</td></tr>
+              </table>
+            </div>`
+          ).show();
+          cargarHistorial();
+        } catch (err) {
+          $("#error-calculo").text("Error al conectar con el servidor.").show();
+        }
+      });
+
+      $("#btn-ver-historial").click(cargarHistorial);
+      $("#btn-ver-usuarios").click(cargarUsuarios);
+
+      async function cargarHistorial() {
+        try {
+          const resp = await fetch(`${API_URL}/analisis`, {
+            headers: { "Authorization": "Bearer " + token }
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.resultados || data.resultados.length === 0) {
+            $("#lista-historial").html("<p class='ayuda'>Aún no tienes análisis guardados.</p>");
+            return;
+          }
+          let html = "<table><tr><th>ID</th><th>Usuario</th><th>Modelo</th><th>Exactitud</th><th>Fecha</th></tr>";
+          data.resultados.forEach(item => {
+            html += `<tr><td>${item.id}</td><td>${item.username}</td><td>${item.modelo.toUpperCase()}</td><td>${item.resultados.exactitud_porcentaje}%</td><td>${item.fecha_ejecucion}</td></tr>`;
+          });
+          html += "</table>";
+          $("#lista-historial").html(html);
+        } catch (err) {
+          $("#lista-historial").html("<p class='ayuda'>No se pudo cargar el historial.</p>");
+        }
+      }
+
+      async function cargarUsuarios() {
+        try {
+          const resp = await fetch(`${API_URL}/usuarios`, {
+            headers: { "Authorization": "Bearer " + token }
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.resultados) {
+            $("#lista-usuarios").html("<p class='ayuda'>No se pudieron cargar los usuarios.</p>");
+            return;
+          }
+          let html = "<table><tr><th>ID</th><th>Usuario</th><th>Nombre</th><th>Rol</th></tr>";
+          data.resultados.forEach(u => {
+            html += `<tr><td>${u.id}</td><td>${u.username}</td><td>${u.nombre_completo}</td><td>${u.rol}</td></tr>`;
+          });
+          html += "</table>";
+          $("#lista-usuarios").html(html);
+        } catch (err) {
+          $("#lista-usuarios").html("<p class='ayuda'>Error al cargar usuarios.</p>");
+        }
+      }
+    });
+  </script>
+</body>
+</html>
