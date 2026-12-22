@@ -6,11 +6,12 @@ import statsmodels.api as sm
 import jwt
 import bcrypt
 import pymysql
-from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi import FastAPI, HTTPException, Depends, Security
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,6 +25,7 @@ DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "logit_probit_db")
 
 app = FastAPI(title="API Regresión Logit y Probit - LP2")
+seguridad = HTTPBearer()
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,20 +71,10 @@ def crear_token(datos: dict) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
-def obtener_usuario_actual(authorization: Optional[str] = Header(None)):
-    if not authorization:
-        raise HTTPException(
-            status_code=401,
-            detail={"estado": "error", "mensaje": "Debe iniciar sesión primero (falta el token)."},
-        )
-    partes = authorization.split()
-    if len(partes) != 2 or partes[0].lower() != "bearer":
-        raise HTTPException(
-            status_code=401,
-            detail={"estado": "error", "mensaje": "Formato de token inválido."},
-        )
+def obtener_usuario_actual(credenciales: HTTPAuthorizationCredentials = Security(seguridad)):
+    token = credenciales.credentials
     try:
-        return jwt.decode(partes[1], JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=401,
